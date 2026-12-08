@@ -16,6 +16,7 @@ from apps.tickets.models import TicketStatus, TicketStatusHistory
 from apps.designs.models import DesignVersion
 from apps.accounts.permissions import IsAdminUserRole
 from apps.audit.services import log_activity
+from apps.notifications.services import notify_invitation_published
 
 def generate_svg_qr(target_url: str) -> str:
     factory = qrcode.image.svg.SvgPathImage
@@ -149,6 +150,8 @@ class AdminPublishAuthorizeView(views.APIView):
                 status='SUCCESS',
                 remarks=f"Live neutral URL activated: {live_url}"
             )
+
+        notify_invitation_published(order, publication)
 
         return Response({
             'success': True,

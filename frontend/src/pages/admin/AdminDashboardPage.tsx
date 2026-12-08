@@ -10,6 +10,7 @@ import {
   Coupon,
   CallbackRequest,
   OrderDetail,
+  WebsiteTrafficAnalytics,
 } from '../../types';
 import {
   Sparkles,
@@ -47,6 +48,7 @@ import {
   Tag,
   Percent,
   MapPin,
+  Globe,
 } from 'lucide-react';
 import { VenueDetailsCard } from '../../components/venue/VenueDetailsCard';
 import { VenueDirectoryManager } from '../../components/admin/VenueDirectoryManager';
@@ -62,6 +64,7 @@ type AdminTab =
   | 'pnl'
   | 'catalog'
   | 'venues'
+  | 'visitors'
   | 'audit';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -76,6 +79,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [financials, setFinancials] = useState<AdminFinancialsData | null>(null);
   const [occasions, setOccasions] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<CentralActivityLogItem[]>([]);
+  const [visitorAnalytics, setVisitorAnalytics] = useState<WebsiteTrafficAnalytics | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,7 +146,7 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const [m, t, u, devs, p, f, occs, logs, cList, cbList] = await Promise.all([
+      const [m, t, u, devs, p, f, occs, logs, cList, cbList, visData] = await Promise.all([
         ApiService.getAdminMetrics().catch(() => null),
         ApiService.getAdminTickets().catch(() => []),
         ApiService.getAdminUsers().catch(() => []),
@@ -153,6 +157,7 @@ export const AdminDashboardPage: React.FC = () => {
         ApiService.getAuditLogs().catch(() => []),
         ApiService.getAdminCoupons().catch(() => []),
         ApiService.getAdminCallbacks().catch(() => []),
+        ApiService.getAdminVisitors(7).catch(() => null),
       ]);
 
       if (m) setMetrics(m as AdminMetrics);
@@ -165,6 +170,7 @@ export const AdminDashboardPage: React.FC = () => {
       setAuditLogs((logs as CentralActivityLogItem[]) || []);
       setCoupons((cList as Coupon[]) || []);
       setCallbacks((cbList as CallbackRequest[]) || []);
+      if (visData) setVisitorAnalytics(visData as WebsiteTrafficAnalytics);
     } catch (err: any) {
       setError(err.message || 'Failed to load Admin telemetry');
     } finally {
@@ -644,6 +650,15 @@ export const AdminDashboardPage: React.FC = () => {
           </button>
 
           <button
+            className={`admin-nav-item ${activeTab === 'visitors' ? 'active' : ''}`}
+            onClick={() => setActiveTab('visitors')}
+          >
+            <div className="admin-nav-icon"><Globe size={16} /></div>
+            <span className="admin-nav-label">Website Traffic</span>
+            <span className="admin-nav-badge">{metrics?.website_unique_visitors ?? 0}</span>
+          </button>
+
+          <button
             className={`admin-nav-item ${activeTab === 'audit' ? 'active' : ''}`}
             onClick={() => setActiveTab('audit')}
           >
@@ -699,6 +714,7 @@ export const AdminDashboardPage: React.FC = () => {
               {activeTab === 'pnl' && 'Profit & Loss Statement (P&L)'}
               {activeTab === 'catalog' && 'Celebration Catalog & Package Pricing'}
               {activeTab === 'venues' && 'Venue Directory & Location Dataset'}
+              {activeTab === 'visitors' && 'Website Visitors & Traffic Analytics'}
               {activeTab === 'audit' && 'Immutable System Activity Logs'}
             </h1>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
@@ -767,7 +783,7 @@ export const AdminDashboardPage: React.FC = () => {
         {metrics && (() => {
           const nonDevUsers = users.filter(u => !['DEV_ACTIVE', 'DEV_VIDEO'].includes(u.role));
           return (
-          <div className="grid grid-cols-4" style={{ gap: '1rem', marginBottom: '2rem' }}>
+          <div className="grid grid-cols-5" style={{ gap: '1rem', marginBottom: '2rem' }}>
             <div className="card" style={{ padding: '1.25rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, display: 'block', marginBottom: '0.4rem' }}>
                 Total Orders
@@ -777,6 +793,18 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
                 {metrics.unassigned_fifo_queue} In Queue &bull; {metrics.closed_tickets} Delivered
+              </span>
+            </div>
+
+            <div className="card" style={{ padding: '1.25rem', borderTop: '3px solid #7C3AED', cursor: 'pointer' }} onClick={() => setActiveTab('visitors')}>
+              <span style={{ fontSize: '0.75rem', color: '#7C3AED', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.4rem' }}>
+                Website Visitors
+              </span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 700, color: '#5B21B6', fontFamily: 'var(--font-serif)', lineHeight: 1 }}>
+                {metrics.website_unique_visitors ?? 0}
+              </div>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
+                {metrics.website_total_visits ?? 0} Page Views &bull; {metrics.website_today_visitors ?? 0} Today
               </span>
             </div>
 
@@ -1920,7 +1948,161 @@ export const AdminDashboardPage: React.FC = () => {
       )}
 
       {/* =========================================================================
-          TAB 8: CENTRAL AUDIT TRAIL
+          TAB 8: WEBSITE VISITORS & TRAFFIC ANALYTICS
+          ========================================================================= */}
+      {activeTab === 'visitors' && (
+        <div>
+          <div className="grid grid-cols-4" style={{ gap: '1rem', marginBottom: '1.5rem' }}>
+            <div className="card" style={{ padding: '1.25rem', borderTop: '3px solid #7C3AED' }}>
+              <span style={{ fontSize: '0.75rem', color: '#7C3AED', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.4rem' }}>
+                Unique Website Users
+              </span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 700, color: '#5B21B6', fontFamily: 'var(--font-serif)' }}>
+                {visitorAnalytics?.summary.unique_visitors ?? metrics?.website_unique_visitors ?? 0}
+              </div>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Distinct visitors tracked</span>
+            </div>
+
+            <div className="card" style={{ padding: '1.25rem', borderTop: '3px solid #0284C7' }}>
+              <span style={{ fontSize: '0.75rem', color: '#0284C7', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.4rem' }}>
+                Total Page Visits
+              </span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 700, color: '#0284C7', fontFamily: 'var(--font-serif)' }}>
+                {visitorAnalytics?.summary.total_visits ?? metrics?.website_total_visits ?? 0}
+              </div>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>All public page views</span>
+            </div>
+
+            <div className="card" style={{ padding: '1.25rem', borderTop: '3px solid #166534' }}>
+              <span style={{ fontSize: '0.75rem', color: '#166534', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.4rem' }}>
+                Today&apos;s Visitors
+              </span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 700, color: '#166534', fontFamily: 'var(--font-serif)' }}>
+                {visitorAnalytics?.summary.today_visitors ?? metrics?.website_today_visitors ?? 0}
+              </div>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Unique users today</span>
+            </div>
+
+            <div className="card" style={{ padding: '1.25rem', borderTop: '3px solid var(--gold-primary)' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--gold-primary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, display: 'block', marginBottom: '0.4rem' }}>
+                Today&apos;s Page Views
+              </span>
+              <div style={{ fontSize: '1.85rem', fontWeight: 700, color: 'var(--navy-deep)', fontFamily: 'var(--font-serif)' }}>
+                {visitorAnalytics?.summary.today_visits ?? metrics?.website_today_visits ?? 0}
+              </div>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Views recorded today</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2" style={{ gap: '1.5rem', marginBottom: '1.5rem' }}>
+            <div className="card" style={{ padding: '1.25rem' }}>
+              <h3 style={{ fontSize: '1.05rem', marginBottom: '1rem', color: 'var(--navy-deep)' }}>
+                Last 7 Days Visitor Trend
+              </h3>
+              <div className="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Unique Visitors</th>
+                      <th>Page Visits</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(visitorAnalytics?.daily_trend || []).map((row) => (
+                      <tr key={row.date}>
+                        <td><strong>{row.date}</strong></td>
+                        <td>{row.unique_visitors}</td>
+                        <td>{row.visits}</td>
+                      </tr>
+                    ))}
+                    {(!visitorAnalytics || visitorAnalytics.daily_trend.length === 0) && (
+                      <tr>
+                        <td colSpan={3} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                          No visit history recorded yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: '1.25rem' }}>
+              <h3 style={{ fontSize: '1.05rem', marginBottom: '1rem', color: 'var(--navy-deep)' }}>
+                Top Visited Pages
+              </h3>
+              <div className="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Page Path</th>
+                      <th>Unique Visitors</th>
+                      <th>Total Views</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(visitorAnalytics?.top_pages || []).map((pg) => (
+                      <tr key={pg.path}>
+                        <td style={{ fontFamily: 'monospace', fontSize: '0.84rem' }}><strong>{pg.path}</strong></td>
+                        <td>{pg.unique_visitors}</td>
+                        <td>{pg.visits}</td>
+                      </tr>
+                    ))}
+                    {(!visitorAnalytics || visitorAnalytics.top_pages.length === 0) && (
+                      <tr>
+                        <td colSpan={3} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                          No page view stats recorded yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: '1.25rem' }}>
+            <h3 style={{ fontSize: '1.05rem', marginBottom: '1rem', color: 'var(--navy-deep)' }}>
+              Recent Website Visits
+            </h3>
+            <div className="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Page Path</th>
+                    <th>Visitor ID</th>
+                    <th>Referrer</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(visitorAnalytics?.recent_visits || []).map((v) => (
+                    <tr key={v.id}>
+                      <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {new Date(v.visited_at).toLocaleString()}
+                      </td>
+                      <td style={{ fontFamily: 'monospace', fontSize: '0.84rem' }}><strong>{v.path}</strong></td>
+                      <td style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-muted)' }}>{v.visitor_id}</td>
+                      <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{v.referrer || 'Direct'}</td>
+                    </tr>
+                  ))}
+                  {(!visitorAnalytics || visitorAnalytics.recent_visits.length === 0) && (
+                    <tr>
+                      <td colSpan={4} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                        No recent visits logged yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 9: CENTRAL AUDIT TRAIL
           ========================================================================= */}
       {activeTab === 'audit' && (
         <div>

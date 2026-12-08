@@ -396,6 +396,36 @@ export interface AdminMetrics {
   active_developers: number;
   video_production_tasks: number;
   total_revenue_inr: string;
+  website_unique_visitors?: number;
+  website_total_visits?: number;
+  website_today_visitors?: number;
+  website_today_visits?: number;
+}
+
+export interface WebsiteTrafficAnalytics {
+  summary: {
+    unique_visitors: number;
+    total_visits: number;
+    today_visitors: number;
+    today_visits: number;
+  };
+  daily_trend: Array<{
+    date: string;
+    visits: number;
+    unique_visitors: number;
+  }>;
+  top_pages: Array<{
+    path: string;
+    visits: number;
+    unique_visitors: number;
+  }>;
+  recent_visits: Array<{
+    id: number;
+    visitor_id: string;
+    path: string;
+    referrer: string;
+    visited_at: string;
+  }>;
 }
 
 export interface CentralActivityLogItem {

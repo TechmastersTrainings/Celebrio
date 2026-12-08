@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { ApiService } from './services/api';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { HomePage } from './pages/customer/HomePage';
@@ -212,11 +213,52 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [resolveRoute]);
 
-  // Scroll to top on view changes
+  // Scroll to top & record public website visitor metrics on view changes
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
+
+    const publicViews = ['home', 'designs', 'catalog', 'wizard', 'offers', 'tracking', 'preview', 'deliverables', 'public-invite'];
+    if (!publicViews.includes(currentView)) return;
+
+    try {
+      let visitorId = localStorage.getItem('celebrio_visitor_id') || '';
+      if (!visitorId) {
+        visitorId = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? `vis_${crypto.randomUUID()}`
+          : `vis_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem('celebrio_visitor_id', visitorId);
+      }
+
+      let sessionId = sessionStorage.getItem('celebrio_visit_session_id') || '';
+      if (!sessionId) {
+        sessionId = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? `ses_${crypto.randomUUID()}`
+          : `ses_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem('celebrio_visit_session_id', sessionId);
+      }
+
+      const path = window.location.pathname || '/';
+      const lastKey = sessionStorage.getItem('celebrio_last_visit_key');
+      const now = Date.now();
+      if (lastKey) {
+        const [lastPath, lastTs] = lastKey.split('|');
+        if (lastPath === path && now - Number(lastTs) < 15000) {
+          return;
+        }
+      }
+      sessionStorage.setItem('celebrio_last_visit_key', `${path}|${now}`);
+
+      ApiService.trackWebsiteVisit({
+        visitor_id: visitorId,
+        session_id: sessionId,
+        path,
+        referrer: document.referrer || '',
+      }).catch(() => {});
+    } catch {
+      // Never block page rendering on analytics tracking
+    }
   }, [currentView]);
 
   // Universal Navigation Handler with History Synchronization

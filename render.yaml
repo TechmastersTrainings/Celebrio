@@ -29,9 +29,9 @@ services:
       - key: SEED_DEV_PASSWORD
         sync: false
       - key: NOTIFICATION_EMAIL_RECIPIENTS
-        sync: false
+        value: support@techmastersinnovations.in
       - key: NOTIFICATION_EMAIL_REPLY_TO
-        sync: false
+        value: support@techmastersinnovations.in
       - key: EMAIL_HOST
         sync: false
       - key: EMAIL_PORT

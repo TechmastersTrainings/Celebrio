@@ -254,6 +254,32 @@ def notify_new_callback(callback):
 
 
 @_safe
+def notify_invitation_published(order, publication):
+    """Email the team when a live digital invitation URL is published."""
+    live_url = (
+        f"{_frontend_url()}/invite/{quote(publication.neutral_slug)}"
+        if _frontend_url() else f"/invite/{publication.neutral_slug}"
+    )
+    fields = [
+        ('Order reference', order.order_reference),
+        ('Customer', order.customer_name),
+        ('Occasion', order.occasion.display_name),
+        ('Live slug', publication.neutral_slug),
+        ('Live URL', live_url),
+        ('Expires at', publication.expires_at.strftime('%Y-%m-%d %H:%M %Z') if publication.expires_at else 'N/A'),
+    ]
+    subject = f"[Invitation Published Live] {order.order_reference} - {order.customer_name}"
+    text_body, html_body = _build_bodies(
+        heading='New digital invitation published live',
+        intro=f"A digital invitation for {order.customer_name} is now active and live.",
+        fields=fields,
+        action_url=live_url if live_url.startswith('http') else None,
+        action_label='Open live invitation',
+    )
+    _queue(subject, text_body, html_body, _notification_recipients())
+
+
+@_safe
 def notify_revision_request(order, revision, is_billable=False):
     """Email the team when a customer asks for design changes."""
     fields = [
@@ -275,5 +301,31 @@ def notify_revision_request(order, revision, is_billable=False):
         fields=fields,
         action_url=tracking_url,
         action_label='Open order tracking',
+    )
+    _queue(subject, text_body, html_body, _notification_recipients())
+
+
+@_safe
+def notify_invitation_published(order, publication):
+    """Email the team when a live digital invitation URL is published."""
+    live_url = (
+        f"{_frontend_url()}/invite/{quote(publication.neutral_slug)}"
+        if _frontend_url() else f"/invite/{publication.neutral_slug}"
+    )
+    fields = [
+        ('Order reference', order.order_reference),
+        ('Customer', order.customer_name),
+        ('Occasion', order.occasion.display_name),
+        ('Live slug', publication.neutral_slug),
+        ('Live URL', live_url),
+        ('Expires at', publication.expires_at.strftime('%Y-%m-%d %H:%M %Z') if publication.expires_at else 'N/A'),
+    ]
+    subject = f"[Invitation Published Live] {order.order_reference} - {order.customer_name}"
+    text_body, html_body = _build_bodies(
+        heading='New digital invitation published live',
+        intro=f"A digital invitation for {order.customer_name} is now active and live.",
+        fields=fields,
+        action_url=live_url if live_url.startswith('http') else None,
+        action_label='Open live invitation',
     )
     _queue(subject, text_body, html_body, _notification_recipients())

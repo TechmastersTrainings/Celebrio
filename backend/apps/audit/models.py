@@ -34,3 +34,25 @@ class CentralActivityLog(models.Model):
     def __str__(self):
         return f"[{self.timestamp.strftime('%Y-%m-%d %H:%M:%S')}] {self.action} by {self.actor_role} on {self.module}:{self.record_id} ({self.status})"
 
+
+class WebsiteVisit(models.Model):
+    """Tracks public website visits to measure unique visitors and total traffic."""
+    id = models.BigAutoField(primary_key=True)
+    visitor_id = models.CharField(max_length=64, db_index=True)
+    session_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
+    path = models.CharField(max_length=255, default='/', db_index=True)
+    referrer = models.CharField(max_length=500, blank=True, default='')
+    user_agent = models.TextField(blank=True, default='')
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    visited_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        db_table = 'website_visits'
+        ordering = ['-visited_at']
+        indexes = [
+            models.Index(fields=['visited_at', 'visitor_id']),
+        ]
+
+    def __str__(self):
+        return f"{self.visitor_id[:12]} -> {self.path} @ {self.visited_at:%Y-%m-%d %H:%M}"
+

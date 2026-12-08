@@ -15,7 +15,7 @@ from apps.payments.models import PaymentOrder, PaymentOrderStatus, PaymentTransa
 from apps.video_production.models import VideoTask
 from apps.audit.models import CentralActivityLog
 from apps.audit.serializers import CentralActivityLogSerializer
-from apps.audit.services import log_activity
+from apps.audit.services import get_visit_analytics, get_visit_summary, log_activity
 from apps.assignments.services import admin_assign_ticket, admin_release_ticket
 
 class AdminDashboardMetricsView(views.APIView):
@@ -52,6 +52,9 @@ class AdminDashboardMetricsView(views.APIView):
         # Financial reconciliation
         total_revenue = PaymentTransaction.objects.filter(status='SUCCESS').aggregate(total=Sum('amount_settled_inr'))['total'] or Decimal('0.00')
 
+        # Website visitor counts
+        visit_summary = get_visit_summary()
+
         return Response({
             'success': True,
             'data': {
@@ -69,7 +72,11 @@ class AdminDashboardMetricsView(views.APIView):
                 'pending_developer_approvals': pending_devs,
                 'active_developers': active_devs,
                 'video_production_tasks': video_queue_count,
-                'total_revenue_inr': str(total_revenue)
+                'total_revenue_inr': str(total_revenue),
+                'website_unique_visitors': visit_summary['unique_visitors'],
+                'website_total_visits': visit_summary['total_visits'],
+                'website_today_visitors': visit_summary['today_visitors'],
+                'website_today_visits': visit_summary['today_visits'],
             }
         })
 
@@ -623,3 +630,17 @@ class AdminAuditLogsListView(generics.ListAPIView):
             qs = qs.filter(status=status_param)
 
         return qs[:100]
+
+
+# =============================================================================
+# 6. WEBSITE VISITOR ANALYTICS VIEW
+# =============================================================================
+class AdminVisitorsAnalyticsView(views.APIView):
+    permission_classes = [IsAdminUserRole]
+
+    def get(self, request):
+        try:
+            days = int(request.query_params.get('days', 7))
+        except (TypeError, ValueError):
+            days = 7
+        return Response({'success': True, 'data': get_visit_analytics(days=days)})

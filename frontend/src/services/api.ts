@@ -609,6 +609,27 @@ export class ApiService {
     return this.request(`/admin-ops/audit-logs/?${params.toString()}`);
   }
 
+  // --- Website Visitor Tracking & Analytics ---
+  static async trackWebsiteVisit(payload: {
+    visitor_id: string;
+    session_id?: string;
+    path: string;
+    referrer?: string;
+  }) {
+    return this.request('/audit/visits/track/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async getWebsiteVisitStats() {
+    return this.request('/audit/visits/stats/');
+  }
+
+  static async getAdminVisitors(days = 7) {
+    return this.request(`/admin-ops/visitors/?days=${days}`);
+  }
+
   // --- Superman Admin Controls (Users, Tickets, Payments, Financials) ---
   static async getAdminUsers(role?: string, search?: string) {
     const params = new URLSearchParams();

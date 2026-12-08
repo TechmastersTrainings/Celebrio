@@ -295,19 +295,20 @@ else:
 
 DEFAULT_FROM_EMAIL = os.getenv(
     'DEFAULT_FROM_EMAIL',
-    EMAIL_HOST_USER or 'TechMasters Digital <no-reply@example.com>',
+    EMAIL_HOST_USER or 'TechMasters Digital <support@techmastersinnovations.in>',
 ).strip()
 NOTIFICATION_EMAIL_ENABLED = os.getenv('NOTIFICATION_EMAIL_ENABLED', 'True') == 'True'
-NOTIFICATION_EMAIL_RECIPIENTS = [
-    email.strip()
-    for email in os.getenv(
-        'NOTIFICATION_EMAIL_RECIPIENTS',
-        os.getenv('SEED_ADMIN_EMAIL', ''),
-    ).split(',')
-    if email.strip()
-]
+_support_email = os.getenv('SUPPORT_NOTIFICATION_EMAIL', 'support@techmastersinnovations.in').strip()
+NOTIFICATION_EMAIL_RECIPIENTS = list(dict.fromkeys([
+    *(
+        email.strip()
+        for email in os.getenv('NOTIFICATION_EMAIL_RECIPIENTS', '').split(',')
+        if email.strip()
+    ),
+    *([_support_email] if _support_email else []),
+]))
 NOTIFICATION_EMAIL_REPLY_TO = os.getenv(
     'NOTIFICATION_EMAIL_REPLY_TO',
-    '',
+    'support@techmastersinnovations.in',
 ).strip()
 

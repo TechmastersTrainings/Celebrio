@@ -10,7 +10,8 @@ from .admin_ops_views import (
     AdminPaymentsListView,
     AdminPaymentMarkPaidView,
     AdminFinancialAnalyticsView,
-    AdminAuditLogsListView
+    AdminAuditLogsListView,
+    AdminVisitorsAnalyticsView
 )
 
 urlpatterns = [
@@ -27,4 +28,5 @@ urlpatterns = [
     path('payments/mark-paid/', AdminPaymentMarkPaidView.as_view(), name='admin_payment_mark_paid'),
     path('financials/', AdminFinancialAnalyticsView.as_view(), name='admin_financials'),
     path('audit-logs/', AdminAuditLogsListView.as_view(), name='admin_audit_logs'),
+    path('visitors/', AdminVisitorsAnalyticsView.as_view(), name='admin_visitors'),
 ]
