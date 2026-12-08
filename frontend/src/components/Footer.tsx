@@ -34,7 +34,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
 
               {/* WhatsApp Action Button */}
               <a
-                href="https://wa.me/919880768222?text=Hello%20TechMasters%2C%20I%20would%20like%20to%20enquire%20about%20a%20digital%20invitation."
+                href="https://wa.me/919916354338?text=Hello%20TechMasters%2C%20I%20would%20like%20to%20enquire%20about%20a%20digital%20invitation."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="footer-whatsapp-pill"
@@ -93,8 +93,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 <div className="footer-contact-item">
                   <Phone size={15} style={{ color: 'var(--gold-soft)', flexShrink: 0, marginTop: '3px' }} />
                   <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                    <a href="tel:+919880768222">+91 9880768222</a>
-                    <span style={{ color: '#475569' }}>|</span>
                     <a href="tel:+919916354338">+91 9916354338</a>
                   </div>
                 </div>

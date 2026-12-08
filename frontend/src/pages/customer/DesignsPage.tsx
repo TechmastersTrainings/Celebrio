@@ -15,7 +15,7 @@ interface DesignsPageProps {
 }
 
 const ALL = 'ALL';
-const WHATSAPP = 'https://wa.me/919880768222';
+const WHATSAPP = 'https://wa.me/919916354338';
 
 export const DesignsPage: React.FC<DesignsPageProps> = ({ onSelectDesign, onNavigate }) => {
   const [occasions, setOccasions] = useState<Occasion[]>(OFFICIAL_OCCASIONS);

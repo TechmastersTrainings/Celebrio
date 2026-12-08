@@ -25,6 +25,11 @@ from apps.designs.models import DesignStatus, RevisionRequest
 from apps.publishing.models import PublicationStatus
 from apps.audit.services import log_activity
 from apps.accounts.permissions import IsAdminUserRole, IsApprovedDeveloper
+from apps.notifications.services import (
+    notify_new_order,
+    notify_new_callback,
+    notify_revision_request,
+)
 
 class OrderCreateView(views.APIView):
     permission_classes = [AllowAny]
@@ -35,6 +40,7 @@ class OrderCreateView(views.APIView):
             return Response({'success': False, 'error': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
         order = serializer.save()
+        notify_new_order(order)
         return Response({
             'success': True,
             'data': {
@@ -312,6 +318,7 @@ class CallbackRequestCreateView(views.APIView):
             return Response({'success': False, 'error': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
         callback = serializer.save()
+        notify_new_callback(callback)
         log_activity(
             action='CALLBACK_REQUESTED',
             module='ORDERS',
@@ -628,6 +635,8 @@ class CustomerRevisionRequestView(views.APIView):
                 status='SUCCESS',
                 remarks=f"Customer submitted revision #{current_round}."
             )
+
+        notify_revision_request(order, rev, is_billable)
 
         return Response({
             'success': True,

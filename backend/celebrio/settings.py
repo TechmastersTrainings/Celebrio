@@ -1,13 +1,25 @@
 import os
+import sys
 from pathlib import Path
 from datetime import timedelta
 import dotenv
-
-dotenv.load_dotenv()
+from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BASE_DIR.parent
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'replace-with-env-secret-key')
+# Load Neon-pulled .env.local and .env from both backend/ and repo root without overwriting
+# environment variables already injected by the hosting platform or CLI.
+for _env_file in (
+    BASE_DIR / '.env.local',
+    REPO_ROOT / '.env.local',
+    BASE_DIR / '.env',
+    REPO_ROOT / '.env',
+):
+    if _env_file.exists():
+        dotenv.load_dotenv(_env_file, override=False)
+
+SECRET_KEY = os.getenv('SECRET_KEY') or get_random_secret_key()
 
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
@@ -72,7 +84,47 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'celebrio.wsgi.application'
 
-# Database configuration
+def _clean_env_url(name: str) -> str:
+    return (os.getenv(name) or '').strip().strip("'").strip('"')
+
+
+def _build_postgres_config(raw_url: str, pooled: bool = True) -> dict:
+    """Parse a Postgres/Neon URL with PgBouncer & SSL settings appropriate for runtime vs migrations."""
+    is_local = any(k in raw_url for k in ('127.0.0.1', 'localhost', 'sqlite', '@db:'))
+    is_pooled = pooled and '-pooler' in raw_url
+    try:
+        import dj_database_url
+        cfg = dj_database_url.parse(
+            raw_url,
+            conn_max_age=60 if pooled else 0,
+            conn_health_checks=True,
+            ssl_require=not is_local,
+        )
+    except Exception:
+        import urllib.parse as urlparse
+        url = urlparse.urlparse(raw_url)
+        cfg = {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': url.path.lstrip('/'),
+            'USER': url.username,
+            'PASSWORD': url.password,
+            'HOST': url.hostname,
+            'PORT': url.port or 5432,
+            'CONN_MAX_AGE': 60 if pooled else 0,
+            'CONN_HEALTH_CHECKS': True,
+        }
+        if not is_local:
+            cfg['OPTIONS'] = {'sslmode': 'require'}
+
+    # Neon's `-pooler` endpoint runs PgBouncer in transaction pooling mode, which does not support
+    # named server-side cursors across transactions.
+    if is_pooled:
+        cfg['DISABLE_SERVER_SIDE_CURSORS'] = True
+    return cfg
+
+
+# Database configuration (Neon Lakebase Postgres via DATABASE_URL / DATABASE_URL_UNPOOLED,
+# with SQLite fallback when running isolated CI/unit tests without database credentials).
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -83,42 +135,38 @@ DATABASES = {
     }
 }
 
-# In production if DATABASE_URL is configured (Render PostgreSQL, Aiven, or external DB)
 DATABASE_URL = (
-    os.getenv('DATABASE_URL')
-    or os.getenv('DB_URL')
-    or os.getenv('DATABASE_URI')
-    or os.getenv('POSTGRES_URL')
-    or os.getenv('POSTGRESQL_URL')
-    or os.getenv('AIVEN_DATABASE_URL')
-    or os.getenv('AIVEN_URL')
-    or os.getenv('DB_CONNECTION_STRING')
-    or ''
-).strip().strip("'").strip('"')
+    _clean_env_url('DATABASE_URL')
+    or _clean_env_url('POSTGRES_URL')
+    or _clean_env_url('POSTGRESQL_URL')
+    or _clean_env_url('DB_URL')
+    or _clean_env_url('DATABASE_URI')
+    or _clean_env_url('DB_CONNECTION_STRING')
+)
+DATABASE_URL_UNPOOLED = _clean_env_url('DATABASE_URL_UNPOOLED')
 
-if DATABASE_URL:
-    try:
-        import dj_database_url
-        is_internal_render = any(k in DATABASE_URL for k in ['dpg-', '127.0.0.1', 'localhost', 'sqlite'])
-        DATABASES['default'] = dj_database_url.parse(
-            DATABASE_URL,
-            conn_max_age=600,
-            conn_health_checks=True,
-            ssl_require=False if is_internal_render else True,
-        )
-    except Exception:
-        import urllib.parse as urlparse
-        url = urlparse.urlparse(DATABASE_URL)
-        DATABASES['default'] = {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': url.path.lstrip('/'),
-            'USER': url.username,
-            'PASSWORD': url.password,
-            'HOST': url.hostname,
-            'PORT': url.port or 5432,
-        }
-        if not any(k in DATABASE_URL for k in ['dpg-', '127.0.0.1', 'localhost']):
-            DATABASES['default']['OPTIONS'] = {'sslmode': 'require'}
+_is_test_run = (len(sys.argv) > 1 and sys.argv[1] == 'test') or ('pytest' in sys.modules)
+_is_schema_cmd = len(sys.argv) > 1 and sys.argv[1] in {
+    'migrate',
+    'makemigrations',
+    'showmigrations',
+    'sqlmigrate',
+    'dbshell',
+    'flush',
+}
+
+if _is_test_run:
+    _test_db_url = _clean_env_url('TEST_DATABASE_URL')
+    if _test_db_url:
+        DATABASES['default'] = _build_postgres_config(_test_db_url, pooled=False)
+elif _is_schema_cmd and DATABASE_URL_UNPOOLED:
+    # Neon schema migrations and session-state operations must use the direct/unpooled connection.
+    DATABASES['default'] = _build_postgres_config(DATABASE_URL_UNPOOLED, pooled=False)
+elif DATABASE_URL or DATABASE_URL_UNPOOLED:
+    _app_url = DATABASE_URL or DATABASE_URL_UNPOOLED
+    DATABASES['default'] = _build_postgres_config(_app_url, pooled=True)
+    if DATABASE_URL_UNPOOLED:
+        DATABASES['direct'] = _build_postgres_config(DATABASE_URL_UNPOOLED, pooled=False)
 
 # Password validation & Argon2 Hasher
 PASSWORD_HASHERS = [
@@ -222,4 +270,44 @@ CORS_ALLOW_HEADERS = [
 # TechMasters Platform Specific Configs
 PUBLIC_INVITATION_BASE_URL = os.getenv('PUBLIC_INVITATION_BASE_URL', 'http://localhost:5173/invite')
 FRONTEND_APP_URL = os.getenv('FRONTEND_APP_URL', 'http://localhost:5173')
+
+# Email notifications (new orders, callback requests, revision requests).
+# Configure SMTP credentials in the environment; without EMAIL_HOST the app
+# falls back to the console backend in development and a no-op backend in
+# production so submissions can never fail because of mail configuration.
+EMAIL_HOST = os.getenv('EMAIL_HOST', '').strip()
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', 'False') == 'True'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '').strip()
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_TIMEOUT = int(os.getenv('EMAIL_TIMEOUT', '10'))
+
+_configured_email_backend = os.getenv('EMAIL_BACKEND', '').strip()
+if _configured_email_backend:
+    EMAIL_BACKEND = _configured_email_backend
+elif EMAIL_HOST:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+elif DEBUG:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.dummy.EmailBackend'
+
+DEFAULT_FROM_EMAIL = os.getenv(
+    'DEFAULT_FROM_EMAIL',
+    EMAIL_HOST_USER or 'TechMasters Digital <no-reply@example.com>',
+).strip()
+NOTIFICATION_EMAIL_ENABLED = os.getenv('NOTIFICATION_EMAIL_ENABLED', 'True') == 'True'
+NOTIFICATION_EMAIL_RECIPIENTS = [
+    email.strip()
+    for email in os.getenv(
+        'NOTIFICATION_EMAIL_RECIPIENTS',
+        os.getenv('SEED_ADMIN_EMAIL', ''),
+    ).split(',')
+    if email.strip()
+]
+NOTIFICATION_EMAIL_REPLY_TO = os.getenv(
+    'NOTIFICATION_EMAIL_REPLY_TO',
+    '',
+).strip()
 

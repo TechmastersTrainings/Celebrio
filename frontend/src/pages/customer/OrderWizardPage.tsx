@@ -381,7 +381,7 @@ export const OrderWizardPage: React.FC<OrderWizardPageProps> = ({
       });
       setCallbackSubmitted(true);
     } catch (e: any) {
-      alert('Unable to log callback right now. Please call us directly at +91 9880768222.');
+      alert('Unable to log callback right now. Please call us directly at +91 9916354338.');
     } finally {
       setCallbackLoading(false);
     }
@@ -688,14 +688,14 @@ export const OrderWizardPage: React.FC<OrderWizardPageProps> = ({
 
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <a
-              href="tel:+919880768222"
+              href="tel:+919916354338"
               className="btn btn-outline btn-sm"
               style={{ background: '#FFFFFF', borderColor: 'var(--gold-primary)', color: 'var(--burgundy-rich)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem' }}
             >
-              <PhoneCall size={13} /> Call 9880768222
+              <PhoneCall size={13} /> Call 9916354338
             </a>
             <a
-              href="https://wa.me/919880768222?text=Hello%20TechMasters%2C%20I%20need%20help%20creating%20my%20digital%20invitation."
+              href="https://wa.me/919916354338?text=Hello%20TechMasters%2C%20I%20need%20help%20creating%20my%20digital%20invitation."
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-sm"
@@ -818,7 +818,7 @@ export const OrderWizardPage: React.FC<OrderWizardPageProps> = ({
                 <input
                   type="tel"
                   className="form-control"
-                  placeholder="e.g., 9880768222"
+                  placeholder="e.g., 9916354338"
                   value={customerMobile}
                   onChange={(e) => setCustomerMobile(e.target.value)}
                   required
@@ -1790,7 +1790,7 @@ export const OrderWizardPage: React.FC<OrderWizardPageProps> = ({
                       <input
                         type="tel"
                         className="form-control"
-                        placeholder="e.g., 9880768222"
+                        placeholder="e.g., 9916354338"
                         value={callbackMobile || customerMobile}
                         onChange={(e) => setCallbackMobile(e.target.value)}
                         required

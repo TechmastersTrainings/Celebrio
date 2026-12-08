@@ -26,20 +26,23 @@ def _apply_pending_migrations():
     if os.getenv('AUTO_MIGRATE', 'true').lower() in ('0', 'false', 'no'):
         return
     from django.core.management import call_command
-    from django.db import connection
+    from django.db import connections
     from django.db.migrations.executor import MigrationExecutor
 
+    migrate_alias = 'direct' if 'direct' in connections else 'default'
+    conn = connections[migrate_alias]
+
     try:
-        executor = MigrationExecutor(connection)
+        executor = MigrationExecutor(conn)
         if not executor.migration_plan(executor.loader.graph.leaf_nodes()):
             return
-        is_pg = connection.vendor == 'postgresql'
-        with connection.cursor() as cur:
+        is_pg = conn.vendor == 'postgresql'
+        with conn.cursor() as cur:
             if is_pg:
                 cur.execute('SELECT pg_advisory_lock(%s)', [_MIGRATION_LOCK_KEY])
             try:
-                logger.warning('Applying pending database migrations on startup...')
-                call_command('migrate', interactive=False, verbosity=1)
+                logger.warning('Applying pending database migrations on startup (using %s connection)...', migrate_alias)
+                call_command('migrate', database=migrate_alias, interactive=False, verbosity=1)
                 logger.warning('Startup migrations complete.')
             finally:
                 if is_pg:

@@ -1,9 +1,3 @@
-databases:
-  - name: celebrio-db
-    databaseName: celebrio
-    user: celebrio_user
-    plan: free
-
 services:
   - type: web
     name: celebrio-backend
@@ -20,15 +14,33 @@ services:
         value: "*"
       - key: CORS_ALLOW_ALL_ORIGINS
         value: "True"
+      # Set all connection strings, credentials, and mail secrets in the Render dashboard.
+      # `sync: false` keeps sensitive configuration out of version control.
       - key: DATABASE_URL
-        fromDatabase:
-          name: celebrio-db
-          property: connectionString
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: SEED_ADMIN_EMAIL
-        value: techmastersinnovations@gmail.com
+        sync: false
       - key: SEED_ADMIN_PASSWORD
         sync: false
       - key: SEED_DEV_PASSWORD
+        sync: false
+      - key: NOTIFICATION_EMAIL_RECIPIENTS
+        sync: false
+      - key: NOTIFICATION_EMAIL_REPLY_TO
+        sync: false
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_USE_TLS
+        value: "True"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
         sync: false

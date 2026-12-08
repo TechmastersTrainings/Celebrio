@@ -37,7 +37,7 @@ class CardOCRExtractor:
             Date: 20th December 2026 at 5:30 PM
             Venue: Grand Orchid Banquet Hall, 4th Cross, Malleshwaram, Bengaluru
             Theme: Little Prince Royale
-            RSVP: Sharma Family (9880768222)
+            RSVP: Sharma Family (9916354338)
             """
         elif 'naming' in occasion_type.lower():
             return f"""

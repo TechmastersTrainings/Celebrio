@@ -87,14 +87,14 @@ class WorkflowRedesignTestCase(TestCase):
         url = reverse('callback_create')
         payload = {
             'customer_name': 'Suresh Kumar',
-            'customer_mobile': '9880768222',
+            'customer_mobile': '9916354338',
             'preferred_callback_time': 'Evening 5 PM',
             'assistance_required': 'Need help filling wedding function details'
         }
         res = self.client.post(url, payload, format='json')
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertTrue(res.data['success'])
-        self.assertTrue(CallbackRequest.objects.filter(customer_mobile='9880768222').exists())
+        self.assertTrue(CallbackRequest.objects.filter(customer_mobile='9916354338').exists())
 
     def test_ocr_extract_endpoint(self):
         url = reverse('order_ocr_extract')

@@ -422,7 +422,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
             </div>
 
             <a
-              href={`https://wa.me/919880768222?text=Hello%20TechMasters%2C%20regarding%20my%20Order%20${order.order_reference}`}
+              href={`https://wa.me/919916354338?text=Hello%20TechMasters%2C%20regarding%20my%20Order%20${order.order_reference}`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-outline btn-sm"

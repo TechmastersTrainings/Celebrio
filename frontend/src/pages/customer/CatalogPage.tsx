@@ -13,7 +13,7 @@ interface CatalogPageProps {
   onTrackOrder: () => void;
 }
 
-const WHATSAPP = 'https://wa.me/919880768222';
+const WHATSAPP = 'https://wa.me/919916354338';
 const ALL = 'ALL';
 
 const FAQ = [

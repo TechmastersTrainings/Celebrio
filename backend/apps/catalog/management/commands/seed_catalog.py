@@ -1,120 +1,103 @@
 import os
-import uuid
+import secrets
 from django.core.management.base import BaseCommand
 from apps.accounts.models import User, UserRole, ApprovalStatus, DeveloperProfile
 from apps.catalog.models import Occasion, Package, Addon, Template
 
+
 class Command(BaseCommand):
-    help = 'Seeds initial catalog packages, occasions, add-ons, and initial staff accounts.'
+    help = 'Seeds initial catalog packages, occasions, add-ons, and env-configured staff accounts.'
+
+    def _upsert_staff_user(
+        self,
+        email: str,
+        password: str,
+        full_name: str,
+        role: str,
+        is_superuser: bool,
+        skills: list[str],
+        max_active_tickets: int,
+    ) -> None:
+        user, created = User.objects.get_or_create(
+            email=email,
+            defaults={
+                'full_name': full_name,
+                'role': role,
+                'is_staff': True,
+                'is_superuser': is_superuser,
+                'is_active': True,
+            },
+        )
+        if password:
+            user.set_password(password)
+        elif created:
+            user.set_password(secrets.token_urlsafe(24))
+        user.role = role
+        user.is_staff = True
+        user.is_superuser = is_superuser
+        user.is_active = True
+        user.save()
+
+        profile, _ = DeveloperProfile.objects.get_or_create(
+            user=user,
+            defaults={
+                'approval_status': ApprovalStatus.APPROVED_ACTIVE,
+                'can_produce_video': True,
+                'max_active_tickets': max_active_tickets,
+                'skills': skills,
+            },
+        )
+        profile.approval_status = ApprovalStatus.APPROVED_ACTIVE
+        profile.can_produce_video = True
+        profile.save()
+        self.stdout.write(self.style.SUCCESS(f"Configured {role}: {email}"))
 
     def handle(self, *args, **options):
         self.stdout.write("Seeding TechMasters Digital Celebrations catalog and accounts...")
 
-        admin_pwd = os.getenv('SEED_ADMIN_PASSWORD', 'change_this_password_in_env')
-        dev_pwd = os.getenv('SEED_DEV_PASSWORD', 'change_this_password_in_env')
+        admin_email = os.getenv('SEED_ADMIN_EMAIL', '').strip().lower()
+        admin_pwd = os.getenv('SEED_ADMIN_PASSWORD', '').strip()
+        lead_dev_email = os.getenv('SEED_LEAD_DEV_EMAIL', '').strip().lower()
+        dev_email = os.getenv('SEED_DEV_EMAIL', '').strip().lower()
+        dev_pwd = os.getenv('SEED_DEV_PASSWORD', '').strip()
 
-        # 1. Create / Update Super Admin 1: techmastersinnovations@gmail.com
-        admin_email = os.getenv('SEED_ADMIN_EMAIL', 'techmastersinnovations@gmail.com').strip().lower()
-        admin_user, _ = User.objects.get_or_create(
-            email=admin_email,
-            defaults={
-                'full_name': 'TechMasters System Administrator',
-                'role': UserRole.SUPER_ADMIN,
-                'is_staff': True,
-                'is_superuser': True,
-                'is_active': True,
-            }
-        )
-        admin_user.set_password(admin_pwd)
-        admin_user.role = UserRole.SUPER_ADMIN
-        admin_user.is_staff = True
-        admin_user.is_superuser = True
-        admin_user.is_active = True
-        admin_user.save()
+        if admin_email:
+            self._upsert_staff_user(
+                email=admin_email,
+                password=admin_pwd,
+                full_name='TechMasters System Administrator',
+                role=UserRole.SUPER_ADMIN,
+                is_superuser=True,
+                skills=['Administration', 'Supervision', 'UI/UX'],
+                max_active_tickets=10,
+            )
+        else:
+            self.stdout.write("Skipping admin seed: SEED_ADMIN_EMAIL is not set.")
 
-        admin_prof, _ = DeveloperProfile.objects.get_or_create(
-            user=admin_user,
-            defaults={
-                'approval_status': ApprovalStatus.APPROVED_ACTIVE,
-                'can_produce_video': True,
-                'max_active_tickets': 10,
-                'skills': ['Administration', 'Supervision', 'UI/UX'],
-            }
-        )
-        admin_prof.approval_status = ApprovalStatus.APPROVED_ACTIVE
-        admin_prof.can_produce_video = True
-        admin_prof.save()
-        self.stdout.write(self.style.SUCCESS(f"Configured Admin: {admin_email}"))
+        if lead_dev_email:
+            self._upsert_staff_user(
+                email=lead_dev_email,
+                password=dev_pwd or admin_pwd,
+                full_name='Lead Creative Artisan',
+                role=UserRole.DEV_ACTIVE,
+                is_superuser=False,
+                skills=['UI/UX', 'Invitations', 'Motion Graphics', 'Typography'],
+                max_active_tickets=10,
+            )
 
-        # 2. Create / Update Lead Developer: sachin@techmastersinnovations.in
-        sachin_email = 'sachin@techmastersinnovations.in'
-        sachin_user, _ = User.objects.get_or_create(
-            email=sachin_email,
-            defaults={
-                'full_name': 'Sachin (Lead Creative Artisan)',
-                'role': UserRole.DEV_ACTIVE,
-                'is_staff': True,
-                'is_superuser': False,
-                'is_active': True,
-            }
-        )
-        sachin_user.set_password(admin_pwd)
-        sachin_user.role = UserRole.DEV_ACTIVE
-        sachin_user.is_staff = True
-        sachin_user.is_superuser = False
-        sachin_user.is_active = True
-        sachin_user.save()
+        if dev_email:
+            self._upsert_staff_user(
+                email=dev_email,
+                password=dev_pwd,
+                full_name='TechMasters Creative Developer',
+                role=UserRole.DEV_ACTIVE,
+                is_superuser=False,
+                skills=['Digital Design', 'Audio Mixing', '300 DPI Cards'],
+                max_active_tickets=5,
+            )
 
-        sachin_prof, _ = DeveloperProfile.objects.get_or_create(
-            user=sachin_user,
-            defaults={
-                'approval_status': ApprovalStatus.APPROVED_ACTIVE,
-                'can_produce_video': True,
-                'max_active_tickets': 10,
-                'skills': ['UI/UX', 'Invitations', 'Motion Graphics', 'Typography'],
-            }
-        )
-        sachin_prof.approval_status = ApprovalStatus.APPROVED_ACTIVE
-        sachin_prof.can_produce_video = True
-        sachin_prof.save()
-        self.stdout.write(self.style.SUCCESS(f"Configured Lead Developer: {sachin_email}"))
-
-        # 3. Create / Update Standard Developer: developer@techmastersinnovations.in
-        dev_email = 'developer@techmastersinnovations.in'
-        dev_user, _ = User.objects.get_or_create(
-            email=dev_email,
-            defaults={
-                'full_name': 'TechMasters Creative Developer',
-                'role': UserRole.DEV_ACTIVE,
-                'is_staff': True,
-                'is_superuser': False,
-                'is_active': True,
-            }
-        )
-        dev_user.set_password(dev_pwd)
-        dev_user.role = UserRole.DEV_ACTIVE
-        dev_user.is_staff = True
-        dev_user.is_active = True
-        dev_user.save()
-
-        dev_prof, _ = DeveloperProfile.objects.get_or_create(
-            user=dev_user,
-            defaults={
-                'approval_status': ApprovalStatus.APPROVED_ACTIVE,
-                'can_produce_video': True,
-                'max_active_tickets': 5,
-                'skills': ['Digital Design', 'Audio Mixing', '300 DPI Cards'],
-            }
-        )
-        dev_prof.approval_status = ApprovalStatus.APPROVED_ACTIVE
-        dev_prof.save()
-        self.stdout.write(self.style.SUCCESS(f"Configured Developer: {dev_email}"))
-
-        # 4. Official catalog (₹399 / ₹499 / ₹599 price points) — see apps/catalog/catalog_data.py
+        # Official catalog (₹399 / ₹499 / ₹599 price points) — see apps/catalog/catalog_data.py
         from apps.catalog.catalog_data import apply_catalog
         apply_catalog(Occasion, Package, Template, Addon)
         self.stdout.write(self.style.SUCCESS("Applied official celebration catalog."))
-
-        # Paid add-ons are retired: every package is a flat ₹399 / ₹499 / ₹599 price.
-
-        self.stdout.write(self.style.SUCCESS("Catalog, packages, and staff accounts seeded successfully!"))
+        self.stdout.write(self.style.SUCCESS("Catalog and configured accounts seeded successfully!"))
